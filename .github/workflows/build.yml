@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Mono and Python libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mono-devel python3-numpy python3-pil python3-scipy zip
+
+      - name: Build the programs
+        run: ./build.sh
+
+      - name: Render the animations
+        run: ./make_animations.sh
+
+      - name: Package
+        run: |
+          mkdir -p package/EyeOfAzoth
+          cp dist/*.exe README.md LICENSE THIRD_PARTY_NOTICES.md package/EyeOfAzoth/
+          mkdir -p package/EyeOfAzoth/animations/system
+          cp dist/animations/*.bin package/EyeOfAzoth/animations/
+          cp dist/animations/system/*.bin package/EyeOfAzoth/animations/system/
+          (cd package && zip -r ../EyeOfAzoth.zip EyeOfAzoth)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EyeOfAzoth
+          path: EyeOfAzoth.zip
+
+      - name: Publish release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: EyeOfAzoth.zip

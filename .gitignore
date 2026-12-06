@@ -1,0 +1,15 @@
+# build output
+dist/
+package/
+*.zip
+animations/out/
+__pycache__/
+
+# personal, written next to the exe at runtime
+EyeOfAzoth-*.txt
+AzothScreen-*.txt
+AzothCheck-report.txt
+
+# special-day animations stay private
+animations/special/
+special/
