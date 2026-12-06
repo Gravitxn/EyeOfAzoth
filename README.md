@@ -15,6 +15,10 @@ straight back to sleep.
 > **Unofficial.** Not affiliated with, endorsed or supported by ASUS. ROG and Azoth are trademarks of
 > ASUSTeK Computer Inc. Use at your own risk (see *Safety* below).
 
+> **Made with AI.** The code, the window design and the animations were written by
+> [Claude](https://claude.ai), an AI model made by Anthropic. Gravitxn came up with the
+> idea, directed it and tested everything on a real keyboard. See [AUTHORS.md](AUTHORS.md).
+
 ## What it does
 
 - **The Archive:** browse and preview every animation, pixel-perfect, with the keyboard's icon zones marked.
@@ -81,8 +85,7 @@ GitHub Actions builds every push and attaches `EyeOfAzoth.zip` to tagged release
 ## Credits
 
 Protocol knowledge from OpenAzoth, azoth-scope, rog-azoth-control and omaglow, all MIT-licensed;
-see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Created by Gravitxn; code, UI and animations
-written with Claude (Anthropic).
+see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Who made what is in [AUTHORS.md](AUTHORS.md).
 
 ## Licence
 
