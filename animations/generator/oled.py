@@ -341,3 +341,30 @@ def lit(mask, light=(0.5, -0.7, 0.55), blur=2.5, base=0.25, amb=0.35):
 # The keyboard draws its own status icons over the left and right edges of custom
 # animations (seen on an M701, firmware 4.00.18). Keep important content inside this band.
 SAFE_X0, SAFE_X1 = 24, 184
+
+
+def capsule(c, p0, p1, r0, r1, v):
+    """A tapered limb from p0 (radius r0) to p1 (radius r1) on a Canvas."""
+    (x0, y0), (x1, y1) = p0, p1
+    a = np.arctan2(y1 - y0, x1 - x0)
+    nx, ny = -np.sin(a), np.cos(a)
+    c.poly([(x0 + nx * r0, y0 + ny * r0), (x1 + nx * r1, y1 + ny * r1),
+            (x1 - nx * r1, y1 - ny * r1), (x0 - nx * r0, y0 - ny * r0)], v)
+    c.ellipse(x0, y0, r0, r0, v)
+    c.ellipse(x1, y1, r1, r1, v)
+
+
+def rain(f, n=70, seed=3, speed=7.0, slant=1.5, length=4.0, v=0.35, frames=MAX_FRAMES):
+    """Looping rain streaks as a float image (64 x 208). Each drop wraps exactly once per loop."""
+    r = np.random.default_rng(seed)
+    img = np.zeros((H, W), np.float32)
+    xs, ys, ks = r.uniform(0, W + 40, n), r.uniform(0, H, n), r.integers(1, 4, n)
+    for x, y, k in zip(xs, ys, ks):
+        # k whole trips down the screen per loop, so it loops seamlessly
+        yy = (y + f / frames * (H + length) * k * speed / 3) % (H + length) - length
+        xx = x - (yy + length) * slant / 4 - 20
+        for i in range(int(length)):
+            px, py = int(xx + i * slant / 4), int(yy + i)
+            if 0 <= px < W and 0 <= py < H:
+                img[py, px] = max(img[py, px], v * (0.5 + 0.5 * i / length))
+    return img
