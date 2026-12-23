@@ -7,6 +7,8 @@ using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 class AzothException : Exception { public AzothException(string m) : base(m) { } }
+/// The keyboard answered "no" (FF AA). Often temporary: it does this while asleep or busy.
+class AzothRejected : AzothException { public AzothRejected(string m) : base(m) { } }
 
 class Azoth : IDisposable
 {
@@ -33,8 +35,26 @@ class Azoth : IDisposable
     byte reportId;
     public int Chunk { get { return outLen - 1 - 4; } }   // payload minus "61 02 rr rr"
 
+    /// The keyboard can show up more than once (cable and receiver together). Use the first connection that answers.
     public static Azoth Find()
     {
+        var all = Connections();
+        if (all.Count == 1) return all[0];
+        Azoth pick = null;
+        foreach (var a in all)
+        {
+            try { if (a.Battery().HasValue) { pick = a; break; } }
+            catch (AzothException) { }
+        }
+        if (pick == null) pick = all[0];          // nobody answered: probably asleep
+        foreach (var a in all) if (a != pick) a.Dispose();
+        return pick;
+    }
+
+    static List<Azoth> Connections()
+    {
+        var found = new List<Azoth>();
+        string openProblem = null;
         foreach (string p in Native.EnumerateHidPaths())
         {
             if (p.IndexOf("vid_0b05", StringComparison.OrdinalIgnoreCase) < 0) continue;
@@ -57,13 +77,14 @@ class Azoth : IDisposable
                         reportId = ids.Count > 0 ? ids[0] : (byte)0
                     };
                     dev.h = Native.Open(p, true);
-                    if (dev.h.IsInvalid) throw new AzothException("Found the keyboard but couldn't open it (is another app using it?). Error " + Marshal.GetLastWin32Error());
-                    return dev;
+                    if (dev.h.IsInvalid) { openProblem = "Found the keyboard but couldn't open it (is another app using it?). Error " + Marshal.GetLastWin32Error(); dev.Dispose(); continue; }
+                    found.Add(dev);
                 }
                 finally { Native.HidD_FreePreparsedData(pp); }
             }
         }
-        throw new AzothException("Keyboard not found. Is it switched on, with the receiver or cable plugged in?");
+        if (found.Count > 0) return found;
+        throw new AzothException(openProblem ?? "Keyboard not found. Is it switched on, with the receiver or cable plugged in?");
     }
 
     public void Dispose() { if (h != null) h.Dispose(); }
@@ -94,7 +115,7 @@ class Azoth : IDisposable
             {
                 var r = Native.Read(h, inLen, 200);
                 if (r == null || r.Length < 1 + match) continue;
-                if (r[1] == 0xFF && r[2] == 0xAA) throw new AzothException("The keyboard rejected command " + cmd[0].ToString("X2") + " " + cmd[1].ToString("X2") + ".");
+                if (r[1] == 0xFF && r[2] == 0xAA) throw new AzothRejected("The keyboard rejected command " + cmd[0].ToString("X2") + " " + cmd[1].ToString("X2") + ".");
                 bool ok = true;
                 for (int i = 0; i < match; i++) if (r[1 + i] != cmd[i]) { ok = false; break; }
                 if (!ok) continue;
@@ -120,7 +141,7 @@ class Azoth : IDisposable
     public Power? Battery()
     {
         var r = Cmd(new byte[] { 0x12, 0x01 });
-        if (r == null || r.Length < 13) return null;
+        if (r == null || r.Length < 13 || r[5] > 100) return null;
         return new Power { Percent = r[5], Charging = r[8] == 1, LowWarn = r[9], Millivolts = r[11] | (r[12] << 8) };
     }
 
@@ -138,13 +159,31 @@ class Azoth : IDisposable
         if (Cmd(new byte[] { 0x61, 0x00, 0x00, 0x00, (byte)index }) == null) throw new AzothException("No reply to the preset command.");
     }
 
+    static readonly int[] Pauses = { 250, 500, 1000, 2000, 3000, 3000 };
+
+    /// Like Cmd, but if the keyboard says "no" it waits a moment and sends the same packet again (about 10 s in all).
+    /// Safe to repeat: every upload packet carries its own number.
+    byte[] CmdPatient(byte[] cmd, int match, int timeoutMs, int tries)
+    {
+        for (int k = 0; ; k++)
+        {
+            try { return Cmd(cmd, match, timeoutMs, tries); }
+            catch (AzothRejected)
+            {
+                if (k >= Pauses.Length) throw;
+                System.Threading.Thread.Sleep(Pauses[k]);
+                Drain();
+            }
+        }
+    }
+
     /// 61 01 <n> / 61 02 <remaining> <chunk> x n (each acked) / 61 03
     public void Upload(byte[] data, Action<int, int> progress)
     {
         int chunk = Chunk;
         int n = (data.Length + chunk - 1) / chunk;
         Drain();
-        if (Cmd(new byte[] { 0x61, 0x01, 0, 0, (byte)n, (byte)(n >> 8), (byte)(n >> 16), (byte)(n >> 24) }, 2, 3000) == null)
+        if (CmdPatient(new byte[] { 0x61, 0x01, 0, 0, (byte)n, (byte)(n >> 8), (byte)(n >> 16), (byte)(n >> 24) }, 2, 3000, 1) == null)
             throw new AzothException("The keyboard didn't accept the start of the upload.");
         for (int i = 0; i < n; i++)
         {
@@ -153,11 +192,11 @@ class Azoth : IDisposable
             var pkt = new byte[4 + chunk];
             pkt[0] = 0x61; pkt[1] = 0x02; pkt[2] = (byte)rem; pkt[3] = (byte)(rem >> 8);
             Array.Copy(data, i * chunk, pkt, 4, len);
-            if (Cmd(pkt, 4, 1500, 3) == null)
+            if (CmdPatient(pkt, 4, 1500, 3) == null)
                 throw new AzothException("Upload stopped at packet " + (i + 1) + " of " + n + " (no reply after 3 tries). If the screen looks wrong, pick a built-in animation (option 2) or try the upload again.");
             if (progress != null && ((i & 15) == 0 || i == n - 1)) progress(i + 1, n);
         }
-        if (Cmd(new byte[] { 0x61, 0x03, 0x00, 0x00 }, 2, 3000) == null)
+        if (CmdPatient(new byte[] { 0x61, 0x03, 0x00, 0x00 }, 2, 3000, 1) == null)
             throw new AzothException("All data sent, but the keyboard didn't confirm the 'show' step.");
     }
 }

@@ -1,11 +1,13 @@
 // EyeOfAzothAgent.exe - the background helper. No window. Windows Task Scheduler starts it every
 // 10 minutes (and at log-on). If the keyboard is asleep it waits for it, checking every 15 seconds
-// for up to 8 minutes, without holding the keyboard in between. Then it exits.
+// for up to 7 minutes, without holding the keyboard in between. Then it exits.
 //
 //   * New day  -> upload that day's animation (once).
 //   * Battery under 10% and not charging -> show the low-battery warning.
 //   * Charging again, or back to 15%+    -> put the day's animation back.
-//   * Never more than Budget.Max writes in 24 hours; after a failed try it waits an hour.
+//   * An upload that failed or was cut off (PC switched off, window closed) is sent again.
+//   * Never more than Budget.Max writes in 24 hours, the last one kept for the battery warning.
+//     After a failed try it waits an hour (10 minutes for the battery warning).
 // Each run leaves a one-line note in EyeOfAzoth-helper.txt, which the window shows.
 using System;
 using System.IO;
@@ -14,7 +16,7 @@ using System.Threading;
 static class Agent
 {
     const int LowAt = 10, RecoverAt = 15;
-    static readonly TimeSpan Patience = TimeSpan.FromMinutes(8);
+    static readonly TimeSpan Patience = TimeSpan.FromMinutes(7);
 
     static int Main(string[] args)
     {
@@ -74,13 +76,13 @@ static class Agent
             else if (st.BatteryMode && recovered)
             { target = todays; reason = bat + ", back to " + why; toBatteryMode = false; }
             else if (!st.BatteryMode && st.LastDay != today)
-            { target = todays; reason = "new day, " + why; }
+            { target = todays; reason = (st.Uploading != "" ? "the last upload, " + st.Uploading + ", was cut off; " : "new day, ") + why; }
 
             if (target == null) return "checked, " + bat + ", nothing to change";
             if (!toBatteryMode && !st.BatteryMode && string.Equals(Anim.Rel(target), st.Showing, StringComparison.OrdinalIgnoreCase))
             { st.LastDay = today; st.Save(); return "today's animation is already on"; }
-            if ((DateTime.UtcNow - st.LastFail.ToUniversalTime()).TotalMinutes < 60) return "waiting an hour after a failed upload";
-            if (Budget.Used() >= Budget.Max) { Logger.Write("[auto] skipped (" + reason + "): write limit reached for now"); return "write limit reached"; }
+            if ((DateTime.UtcNow - st.LastFail.ToUniversalTime()).TotalMinutes < (toBatteryMode ? 10 : 60)) return "waiting a while after a failed upload";
+            if (!Budget.Allows(toBatteryMode)) { Logger.Write("[auto] skipped (" + reason + "): write limit reached for now"); return "write limit reached"; }
 
             byte[] data = File.ReadAllBytes(target);
             string problem = Anim.Problem(data);
@@ -92,14 +94,12 @@ static class Agent
             }
             Logger.Write("[auto] uploading " + Anim.Rel(target) + " (" + reason + ")");
             Budget.Record("auto upload " + Anim.Rel(target));
+            st.UploadStarting(Anim.Rel(target));
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 kb.Upload(data, null);
-                st.Showing = Anim.Rel(target);
-                st.BatteryMode = toBatteryMode;
-                if (!toBatteryMode) st.LastDay = today;
-                st.Save();
+                st.UploadDone(Anim.Rel(target), toBatteryMode);
                 Logger.Write(string.Format("[auto] done in {0:0.0} s", sw.Elapsed.TotalSeconds));
                 return "uploaded " + Anim.Rel(target);
             }

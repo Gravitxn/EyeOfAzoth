@@ -88,9 +88,9 @@ static class Program
     static bool Confirm(string what)
     {
         int used = Budget.Used();
-        if (used >= Budget.Max)
+        if (!Budget.Allows(false))
         {
-            Logger.Write("Not allowed: " + used + " writes already in the last 24 hours (limit " + Budget.Max + "). This protects the keyboard's memory. Try again later.");
+            Logger.Write("Not allowed: " + used + " writes already in the last 24 hours (limit " + Budget.Max + ", one kept for the low-battery warning). This protects the keyboard's memory. Try again later.");
             return false;
         }
         Console.WriteLine();
@@ -137,10 +137,10 @@ static class Program
         Budget.Record("upload " + Anim.Rel(path));
         var sw = Stopwatch.StartNew();
         Logger.Write("Uploading " + Anim.Rel(path) + " ...");
+        var st = State.Load(); st.UploadStarting(Anim.Rel(path));
         kb.Upload(data, (i, n) => Console.Write("\r  sent " + i + " / " + n + " packets   "));
         Console.WriteLine();
-        var st = State.Load();
-        st.Showing = Anim.Rel(path); st.BatteryMode = false; st.LastDay = DateTime.Now.ToString("yyyy-MM-dd"); st.Save();
+        st.UploadDone(Anim.Rel(path), false);
         Logger.Write(string.Format("Done in {0:0.0} s. Screen now reports: {1}", sw.Elapsed.TotalSeconds, Content(kb.ScreenContent())));
     }
 

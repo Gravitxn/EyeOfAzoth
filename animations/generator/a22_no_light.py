@@ -86,4 +86,4 @@ def frame(f):
 
 
 frames = [frame(f) for f in range(T)]
-finish("22_no_light", frames, [DUR] * T)
+finish("22_no_light", frames, [DUR] * T, gamma=0.68)

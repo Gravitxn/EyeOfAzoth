@@ -68,9 +68,11 @@ static class OneAtATime
 }
 
 /// Protects the keyboard's memory: at most N writes in any 24 hours, from any program.
+/// The last one is kept back for the low-battery warning.
 static class Budget
 {
     public const int Max = 8;
+    public static bool Allows(bool batteryWarning) { return Used() < (batteryWarning ? Max : Max - 1); }
     public static int Used()
     {
         if (!File.Exists(Paths.Writes)) return 0;
@@ -176,6 +178,21 @@ class State
     public string Showing = "";      // animations-relative path of the last upload
     public bool BatteryMode;         // the low-battery warning is up
     public DateTime LastFail = DateTime.MinValue;
+    public string Uploading = "";    // set while an upload runs; still set afterwards = it was cut off
+
+    /// Call just before an upload. From here until UploadDone the keyboard's stored animation is incomplete,
+    /// so forget what was on it: if the upload fails or is cut off, the helper sends the day's animation again.
+    public void UploadStarting(string rel)
+    {
+        Uploading = rel; Showing = ""; LastDay = ""; BatteryMode = false;
+        Save();
+    }
+
+    public void UploadDone(string rel, bool batteryMode)
+    {
+        Uploading = ""; Showing = rel; BatteryMode = batteryMode; LastDay = DateTime.Now.ToString("yyyy-MM-dd");
+        Save();
+    }
 
     public static State Load()
     {
@@ -191,6 +208,7 @@ class State
                 if (k == "last_day") s.LastDay = v;
                 else if (k == "showing") s.Showing = v;
                 else if (k == "battery_mode") s.BatteryMode = v == "1";
+                else if (k == "uploading") s.Uploading = v;
                 else if (k == "last_fail") DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out s.LastFail);
             }
         }
@@ -201,7 +219,7 @@ class State
     public void Save()
     {
         File.WriteAllLines(Paths.State, new[] {
-            "last_day=" + LastDay, "showing=" + Showing, "battery_mode=" + (BatteryMode ? "1" : "0"),
+            "last_day=" + LastDay, "showing=" + Showing, "battery_mode=" + (BatteryMode ? "1" : "0"), "uploading=" + Uploading,
             "last_fail=" + LastFail.ToString("o", CultureInfo.InvariantCulture) });
     }
 }

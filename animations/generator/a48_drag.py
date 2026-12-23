@@ -62,4 +62,4 @@ def frame(f):
 
 
 frames = [frame(f) for f in range(T)]
-finish("48_drag", frames, [DUR] * T)
+finish("48_drag", frames, [DUR] * T, gamma=0.68)

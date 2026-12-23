@@ -14,7 +14,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Mono and Python libraries
         run: |
@@ -30,19 +30,20 @@ jobs:
       - name: Package
         run: |
           mkdir -p package/EyeOfAzoth
-          cp dist/*.exe README.md LICENSE THIRD_PARTY_NOTICES.md package/EyeOfAzoth/
+          cp dist/*.exe README.md AUTHORS.md LICENSE THIRD_PARTY_NOTICES.md package/EyeOfAzoth/
+          cp -r docs package/EyeOfAzoth/
           mkdir -p package/EyeOfAzoth/animations/system
           cp dist/animations/*.bin package/EyeOfAzoth/animations/
           cp dist/animations/system/*.bin package/EyeOfAzoth/animations/system/
           (cd package && zip -r ../EyeOfAzoth.zip EyeOfAzoth)
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: EyeOfAzoth
           path: EyeOfAzoth.zip
 
       - name: Publish release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3   # v3.1.0
         with:
           files: EyeOfAzoth.zip

@@ -162,11 +162,12 @@ class MainForm : Form
     int presetIndex = 4;
     public bool Demo;
     bool busy;
+    volatile bool uploading;
     bool? autoOn;
 
     public MainForm()
     {
-        Text = "Eye of Azoth (for ROG Azoth)";
+        Text = "Eye of Azoth " + AppInfo.Version + " (for ROG Azoth)";
         AutoScaleMode = AutoScaleMode.None;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         BackColor = Theme.Bg; ForeColor = Theme.Bone;
@@ -281,9 +282,21 @@ class MainForm : Form
         Tips.Set(guides, "Show or hide the red edges that mark where the keyboard draws its own status icons.");
         Tips.Set(refresh, "Ask the keyboard for its battery and status again.");
         Tips.Set(autoBtn, "Begin the rite: turn on automatic daily animations. End the rite: turn them off.");
-        Tips.Set(note, "The keyboard keeps animations in flash memory, which wears out after very many writes. Eye of Azoth allows at most 8 writes a day so that never becomes a problem.");
+        Tips.Set(note, "The keyboard keeps animations in flash memory, which wears out after very many writes. Eye of Azoth allows at most 8 writes a day (the last one kept for the low-battery warning) so that never becomes a problem.");
         Load += (s, e) => { if (Scheduler.MigrateOldTask()) Logger.Write("Moved the daily rite over to Eye of Azoth."); LoadList(); LoadWeek(); if (Demo) { battery.Percent = 73; battery.Volts = 4.09; battery.Invalidate(); UpdateAuto(); Say("ROG Azoth (M701), 2.4 GHz receiver - firmware keyboard 4.00.18 - screen: our animation", Theme.Bone); } else RefreshStatus(); ShowLog(); };
     }
+
+    // Closing the window ends the program, and with it any upload: ask first. (Never holds up a Windows shutdown.)
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (uploading && e.CloseReason == CloseReason.UserClosing
+            && !PixelDialog.Ask(this, "STILL INSCRIBING", "The upload hasn't finished. Closing now leaves half an animation on the keyboard.\n\nIt takes about 80 seconds in all.", "CLOSE ANYWAY", "KEEP WAITING")
+            && uploading) e.Cancel = true;
+        base.OnFormClosing(e);
+    }
+
+    /// Run something on the window's thread; quietly does nothing if the window has gone.
+    void Ui(Action a) { try { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); } catch (InvalidOperationException) { } }
 
     // ---------- names ----------
     static string Pretty(string rel)
@@ -371,7 +384,7 @@ class MainForm : Form
                 catch (Exception ex) { result = "Unexpected error: " + ex.Message; bad = true; Logger.Write("UNEXPECTED ERROR: " + ex); }
                 finally { m.ReleaseMutex(); m.Dispose(); }
             }
-            BeginInvoke((Action)(() => { Busy(false); Say(result, bad ? Theme.Ember : Theme.Bone); ShowLog(); if (after != null) after(); }));
+            Ui((Action)(() => { Busy(false); Say(result, bad ? Theme.Ember : Theme.Bone); ShowLog(); if (after != null) after(); }));
         });
     }
 
@@ -389,7 +402,7 @@ class MainForm : Form
         WithKeyboard("Listening for the keyboard...", kb =>
         {
             var p = kb.Battery();
-            BeginInvoke((Action)(() =>
+            Ui((Action)(() =>
             {
                 battery.Percent = p.HasValue ? (int?)p.Value.Percent : null;
                 battery.Charging = p.HasValue && p.Value.Charging;
@@ -397,9 +410,10 @@ class MainForm : Form
                 battery.Invalidate();
             }));
             var st = State.Load();
+            int on = kb.ScreenContent();
+            string name = on != 6 ? "" : st.Uploading != "" ? " (UNFINISHED UPLOAD)" : st.Showing == "" ? "" : st.Showing.StartsWith("special", StringComparison.OrdinalIgnoreCase) ? " (A SURPRISE)" : " (" + Pretty(st.Showing) + ")";
             return string.Format("{0}  -  firmware {1}  -  screen: {2}{3}  -  writes today {4}/{5}",
-                kb.Model, kb.Firmware(), Content(kb.ScreenContent()),
-                st.Showing != "" ? " (" + Pretty(st.Showing) + ")" : "", Budget.Used(), Budget.Max);
+                kb.Model, kb.Firmware(), Content(on), name, Budget.Used(), Budget.Max);
         });
     }
 
@@ -410,15 +424,18 @@ class MainForm : Form
         string path = files[i];
         byte[] data = File.ReadAllBytes(path);
         if (Anim.Problem(data) != null) return;
-        if (Budget.Used() >= Budget.Max) { PixelDialog.Ask(this, "NOT NOW", "The write limit for the last 24 hours has been reached. Try again later.", "OK", ""); return; }
+        if (!Budget.Allows(false)) { PixelDialog.Ask(this, "NOT NOW", "The write limit for the last 24 hours has been reached (one is kept back for the low-battery warning). Try again later.", "OK", ""); return; }
         if (!PixelDialog.Ask(this, "INSCRIBE?", "Upload " + Pretty(Anim.Rel(path)) + " to the keyboard now?\n\nIt replaces the animation stored on the keyboard. Keep the keyboard on until it finishes.", "UPLOAD", "CANCEL")) return;
         WithKeyboard("Inscribing " + Pretty(Anim.Rel(path)) + "...", kb =>
         {
             Budget.Record("upload " + Anim.Rel(path));
             Logger.Write("Uploading " + Anim.Rel(path) + " ...");
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            kb.Upload(data, (k, n) => BeginInvoke((Action)(() => { progress.Indeterminate = false; progress.Maximum = n; progress.Value = Math.Min(k, n); progress.Invalidate(); })));
-            var st = State.Load(); st.Showing = Anim.Rel(path); st.BatteryMode = false; st.LastDay = DateTime.Now.ToString("yyyy-MM-dd"); st.Save();
+            var st = State.Load(); st.UploadStarting(Anim.Rel(path));
+            uploading = true;
+            try { kb.Upload(data, (k, n) => Ui((Action)(() => { progress.Indeterminate = false; progress.Maximum = n; progress.Value = Math.Min(k, n); progress.Invalidate(); }))); }
+            finally { uploading = false; }
+            st.UploadDone(Anim.Rel(path), false);
             string msg = string.Format("Uploaded {0} in {1:0.0} s. Screen: {2}", Pretty(Anim.Rel(path)), sw.Elapsed.TotalSeconds, Content(kb.ScreenContent()));
             Logger.Write(msg);
             return msg;
@@ -428,7 +445,7 @@ class MainForm : Form
     void ShowPreset()
     {
         int idx = presetIndex;
-        if (Budget.Used() >= Budget.Max) { PixelDialog.Ask(this, "NOT NOW", "The write limit for the last 24 hours has been reached. Try again later.", "OK", ""); return; }
+        if (!Budget.Allows(false)) { PixelDialog.Ask(this, "NOT NOW", "The write limit for the last 24 hours has been reached (one is kept back for the low-battery warning). Try again later.", "OK", ""); return; }
         WithKeyboard("Switching to built-in " + idx + "...", kb =>
         {
             Budget.Record("preset " + idx);

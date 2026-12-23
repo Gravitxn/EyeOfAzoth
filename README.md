@@ -60,7 +60,8 @@ firmware version and battery, writing `AzothCheck-report.txt`. Please attach tha
   firmware/battery/screen queries (`12 00`, `12 01`, `21 00`), pick a built-in animation (`61 00`),
   and the custom-animation upload (`61 01`, `61 02`, `61 03`).
 - Uploads are stored in the keyboard's flash memory, which wears out after very many writes.
-  Eye of Azoth allows at most **8 writes in any 24 hours**, from any of its programs; daily use is 1-3.
+  Eye of Azoth allows at most **8 writes in any 24 hours**, from any of its programs, and keeps the last one
+  for the low-battery warning. Daily use is 1-3.
 - Nothing reads game memory or injects into anything. It only talks to the keyboard over USB HID.
 - The keyboard can't send its current picture back, so take a photo first if you care about it.
   You can always return to a built-in animation (0-5) from the window.

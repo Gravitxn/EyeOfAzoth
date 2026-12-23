@@ -68,9 +68,9 @@ def frame(f):
     out = downsample(np.clip(img, 0, 1), SS)
     tl = np.zeros((H, W), np.float32)
     if (f // 4) % 2 == 0 and (t < 4.6 or t > 13.4):
-        draw_text(tl, "CONTAINMENT BREACH", 104 - 54, 58, v=0.95)
+        draw_text(tl, "CONTAINMENT BREACH", 104 - 54, 56, v=0.95)
     if 13.4 < t < 18.4 and (f // 4) % 2 == 1:
-        draw_text(tl, "UNKNOWN GLYPH", 104 - 39, 58, v=0.7)
+        draw_text(tl, "UNKNOWN GLYPH", 104 - 39, 56, v=0.7)
     return np.maximum(out, tl)
 
 
