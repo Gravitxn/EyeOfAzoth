@@ -40,6 +40,22 @@ straight back to sleep.
 No installer, no admin rights, nothing else to download: it runs on the .NET Framework 4.8 that's
 already part of Windows 10 and 11.
 
+## Remove
+
+There's no installer, so removing it is two steps. Do them in this order:
+
+1. Open `EyeOfAzoth.exe` and click **END THE RITE**. This removes the scheduled task.
+   If you'd like a built-in animation back, choose one and click **SHOW BUILT-IN**.
+2. Close the window and delete the folder.
+
+Already deleted the folder? Paste this into PowerShell to remove the leftover task:
+
+```
+schtasks /Delete /TN EyeOfAzoth /F
+```
+
+Nothing else is left on the PC. The keyboard keeps its last animation until you change it.
+
 ## Hardware
 
 | Keyboard / connection | USB ID | Status |
@@ -51,8 +67,12 @@ already part of Windows 10 and 11.
 | ROG Azoth 96 HE, Azoth Extreme | | **Not supported** (different screens and protocols) |
 | Bluetooth | | Not supported |
 
+The app asks before its first write to an unconfirmed model (Omni receiver or Azoth X), and the daily
+helper leaves those alone until you agree. If you try one, please report how it went.
+
 `AzothCheck.exe` is a read-only check: it lists the keyboard's USB interfaces and asks only for the
-firmware version and battery, writing `AzothCheck-report.txt`. Please attach that to bug reports.
+firmware version and battery, writing `AzothCheck-report.txt`. Please add that to
+[bug reports](../../issues/new/choose).
 
 ## Safety
 

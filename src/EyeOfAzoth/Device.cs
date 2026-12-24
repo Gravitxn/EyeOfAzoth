@@ -20,6 +20,11 @@ class Azoth : IDisposable
         { 0x1C25, "ROG Azoth X, 2.4 GHz receiver" },
     };
 
+    // Models nobody has confirmed with this app yet. Reading is fine; the first write needs the owner's OK.
+    static readonly HashSet<ushort> Unconfirmed = new HashSet<ushort> { 0x1ACE, 0x1C24, 0x1C25 };
+    public bool Untested { get { return Unconfirmed.Contains(Pid); } }
+    public string UntestedWarning { get { return Model + " hasn't been tested with Eye of Azoth. It probably works the same way, but nobody has confirmed it, and an upload replaces the animation stored on the keyboard."; } }
+
     // Every command family this program can send. Anything else is refused before it reaches the keyboard.
     //   12 00 firmware (read)   12 01 battery (read)   21 00 what's on screen (read)
     //   61 00 pick a built-in animation   61 01/02/03 upload + show an animation

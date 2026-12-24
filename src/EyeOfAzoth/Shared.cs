@@ -180,6 +180,10 @@ class State
     public DateTime LastFail = DateTime.MinValue;
     public string Uploading = "";    // set while an upload runs; still set afterwards = it was cut off
 
+    public string Accepted = "";     // untested models the owner has agreed to try (USB product IDs)
+    public bool Allows(Azoth kb) { return !kb.Untested || Accepted.Split(',').Contains(kb.Pid.ToString("X4")); }
+    public void Accept(Azoth kb) { Accepted = (Accepted + "," + kb.Pid.ToString("X4")).Trim(','); Save(); }
+
     /// Call just before an upload. From here until UploadDone the keyboard's stored animation is incomplete,
     /// so forget what was on it: if the upload fails or is cut off, the helper sends the day's animation again.
     public void UploadStarting(string rel)
@@ -208,6 +212,7 @@ class State
                 if (k == "last_day") s.LastDay = v;
                 else if (k == "showing") s.Showing = v;
                 else if (k == "battery_mode") s.BatteryMode = v == "1";
+                else if (k == "accepted") s.Accepted = v;
                 else if (k == "uploading") s.Uploading = v;
                 else if (k == "last_fail") DateTime.TryParse(v, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out s.LastFail);
             }
@@ -219,7 +224,7 @@ class State
     public void Save()
     {
         File.WriteAllLines(Paths.State, new[] {
-            "last_day=" + LastDay, "showing=" + Showing, "battery_mode=" + (BatteryMode ? "1" : "0"), "uploading=" + Uploading,
+            "last_day=" + LastDay, "showing=" + Showing, "battery_mode=" + (BatteryMode ? "1" : "0"), "uploading=" + Uploading, "accepted=" + Accepted,
             "last_fail=" + LastFail.ToString("o", CultureInfo.InvariantCulture) });
     }
 }

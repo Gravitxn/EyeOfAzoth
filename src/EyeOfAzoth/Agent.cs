@@ -61,6 +61,7 @@ static class Agent
             if (!power.HasValue) return null;
 
             var st = State.Load();
+            if (!st.Allows(kb)) return "untested model: open the window and upload once to agree";
             string today = DateTime.Now.ToString("yyyy-MM-dd");
             string why;
             string todays = Schedule.For(DateTime.Now, out why);

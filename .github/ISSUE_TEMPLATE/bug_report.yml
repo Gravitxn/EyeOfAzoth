@@ -1,0 +1,49 @@
+name: Problem or keyboard report
+description: Something went wrong, or you tried a keyboard we haven't tested
+body:
+  - type: dropdown
+    id: keyboard
+    attributes:
+      label: Which keyboard and connection?
+      options:
+        - ROG Azoth (M701), 2.4 GHz receiver
+        - ROG Azoth (M701), USB cable
+        - ROG Azoth with ROG Omni receiver
+        - ROG Azoth X, 2.4 GHz receiver
+        - ROG Azoth X, USB cable
+        - Something else, or not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Photos of the screen help.
+    validations:
+      required: true
+  - type: textarea
+    id: check
+    attributes:
+      label: AzothCheck report
+      description: Run AzothCheck.exe (it only reads, it never changes anything), then paste the contents of AzothCheck-report.txt here.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Last lines of the log
+      description: From EyeOfAzoth-log.txt, next to the program. Folder paths in it can contain your Windows username, so remove that if you'd rather not share it.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the window's title bar.
+      placeholder: 0.9.0
+  - type: checkboxes
+    id: armoury
+    attributes:
+      label: Armoury Crate
+      options:
+        - label: Armoury Crate was closed or not installed when this happened

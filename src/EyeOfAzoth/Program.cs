@@ -101,12 +101,25 @@ static class Program
         return ok;
     }
 
+    static bool Agreed(Azoth kb)
+    {
+        if (State.Load().Allows(kb)) return true;
+        Console.WriteLine();
+        Console.WriteLine("UNTESTED KEYBOARD: " + kb.UntestedWarning);
+        Console.Write("Type YES to try it anyway: ");
+        if ((Console.ReadLine() ?? "").Trim() != "YES") { Logger.Write("Cancelled."); return false; }
+        State.Load().Accept(kb);
+        Logger.Write("Agreed to try an untested model: " + kb.Model);
+        return true;
+    }
+
     static void Preset(Azoth kb)
     {
         Console.Write("Which built-in animation (0-5)? ");
         int i;
         if (!int.TryParse((Console.ReadLine() ?? "").Trim(), out i) || i < 0 || i > 5) { Console.WriteLine("Please enter a number from 0 to 5."); return; }
         if (!Confirm("switch the screen to built-in animation " + i + " (your uploaded animation stays stored)")) return;
+        if (!Agreed(kb)) return;
         Budget.Record("preset " + i);
         kb.ShowPreset(i);
         var st = State.Load(); st.LastDay = DateTime.Now.ToString("yyyy-MM-dd"); st.Save();   // the helper leaves it until tomorrow
@@ -134,6 +147,7 @@ static class Program
         string warn = kb.ScreenContent() == 6 ? " It replaces the custom animation stored on the keyboard now." : "";
         if (!Confirm(string.Format("upload {0} ({1} frames, {2:0.0} s loop, {3} packets, about {4} s) to the keyboard's custom slot.{5}",
             Anim.Rel(path), frames, ms / 1000.0, packets, Math.Max(1, packets / 260), warn))) return;
+        if (!Agreed(kb)) return;
         Budget.Record("upload " + Anim.Rel(path));
         var sw = Stopwatch.StartNew();
         Logger.Write("Uploading " + Anim.Rel(path) + " ...");

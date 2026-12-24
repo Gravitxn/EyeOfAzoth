@@ -417,6 +417,17 @@ class MainForm : Form
         });
     }
 
+    /// The first write to a model nobody has confirmed: ask, once. Called from the worker thread.
+    bool Agreed(Azoth kb)
+    {
+        if (State.Load().Allows(kb)) return true;
+        bool ok = (bool)Invoke((Func<bool>)(() => PixelDialog.Ask(this, "UNTESTED KEYBOARD", kb.UntestedWarning + "\n\nTry it anyway? If it works, or doesn't, please tell us on GitHub.", "TRY IT", "CANCEL")));
+        if (!ok) return false;
+        State.Load().Accept(kb);
+        Logger.Write("Agreed to try an untested model: " + kb.Model);
+        return true;
+    }
+
     void UploadSelected()
     {
         int i = list.SelectedIndex;
@@ -428,6 +439,7 @@ class MainForm : Form
         if (!PixelDialog.Ask(this, "INSCRIBE?", "Upload " + Pretty(Anim.Rel(path)) + " to the keyboard now?\n\nIt replaces the animation stored on the keyboard. Keep the keyboard on until it finishes.", "UPLOAD", "CANCEL")) return;
         WithKeyboard("Inscribing " + Pretty(Anim.Rel(path)) + "...", kb =>
         {
+            if (!Agreed(kb)) return "Cancelled. Nothing was sent to the keyboard.";
             Budget.Record("upload " + Anim.Rel(path));
             Logger.Write("Uploading " + Anim.Rel(path) + " ...");
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -448,6 +460,7 @@ class MainForm : Form
         if (!Budget.Allows(false)) { PixelDialog.Ask(this, "NOT NOW", "The write limit for the last 24 hours has been reached (one is kept back for the low-battery warning). Try again later.", "OK", ""); return; }
         WithKeyboard("Switching to built-in " + idx + "...", kb =>
         {
+            if (!Agreed(kb)) return "Cancelled. Nothing was sent to the keyboard.";
             Budget.Record("preset " + idx);
             kb.ShowPreset(idx);
             var st = State.Load(); st.LastDay = DateTime.Now.ToString("yyyy-MM-dd"); st.Save();
