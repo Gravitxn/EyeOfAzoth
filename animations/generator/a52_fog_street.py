@@ -2,7 +2,8 @@
 Walking down a street lost in thick fog. Ash drifts down. The radio in your pocket starts to
 crackle... a shape in the fog ahead. Static. It's gone."""
 import numpy as np
-from oled import W, H, downsample, finish, smoothstep, draw_text
+import human
+from oled import W, H, downsample, finish, smoothstep, draw_text, Canvas
 
 T, DUR, SS = 196, 102, 2
 F = 70.0
@@ -85,13 +86,9 @@ def frame(f):
         bot = CY - F * (-1.6 - cam_y) / fz
         cxp = CX + F * fx / fz
         hgt = bot - top
-        X = (xx + 0.5) / SS
-        Y = (yy + 0.5) / SS
-        head = ((X - cxp) / (hgt * 0.09)) ** 2 + ((Y - top - hgt * 0.09) / (hgt * 0.1)) ** 2 < 1
-        body = (np.abs(X - cxp) < hgt * (0.13 - 0.03 * (Y - top) / hgt)) & (Y > top + hgt * 0.17) & (Y < bot - hgt * 0.42)
-        legs = (np.abs(np.abs(X - cxp) - hgt * 0.05) < hgt * 0.035) & (Y >= bot - hgt * 0.42) & (Y < bot)
-        arm = (np.abs(X - cxp - hgt * 0.16) < hgt * 0.03) & (Y > top + hgt * 0.2) & (Y < top + hgt * 0.62)
-        fig = head | body | legs | arm
+        fc = Canvas(SS, 0.0)                             # standing dead still, head a little to one side
+        human.front(fc, cxp, bot, hgt, tilt=0.22, droop=0.02, arms=((0.05, 0.02, 0.0), (0.05, 0.02, 0.0)), coat=True)
+        fig = fc.raw() > 0.5
         fo = 1 - np.exp(-fz / 5.5)
         appear = smoothstep(8.5, 10.0, t)
         img = np.where(fig, img * (1 - appear) + (0.05 * (1 - fo) + FOG * fo * 0.75) * appear, img)

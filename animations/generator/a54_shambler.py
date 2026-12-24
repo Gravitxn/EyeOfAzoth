@@ -3,6 +3,7 @@ A high, fixed camera angle down a long hallway under a buzzing strip light. Far 
 shambles towards us, dragging one foot. Closer. Closer. It looks up, right into the lens. Cut.
 The hallway again: empty."""
 import numpy as np
+import human
 from oled import W, H, Canvas, downsample, finish, smoothstep, keyframes, spline, lit, capsule
 
 T, DUR, SS = 196, 102, 3
@@ -42,22 +43,12 @@ def hall(light):
 
 
 def shambler(c, z, phase, look):
-    """A hunched figure; z = distance. Drags its right foot (asymmetric gait)."""
+    """Coming towards us, z metres away: one shoulder dropped, head lolling, arms loose. Looks up at the end."""
     fx, fy = P(0.0, 0.0, z)
-    s = F / z * 0.62                                       # pixels per 'figure unit'
-    sway = 0.25 * np.sin(phase)
-    hip = (fx + sway * s, fy - 2.0 * s)
-    lstep = np.sin(phase)
-    capsule(c, hip, (fx - 0.3 * s + 0.6 * lstep * s, fy), 0.22 * s, 0.16 * s, 1.0)          # good leg
-    capsule(c, hip, (fx + 0.35 * s - 0.15 * lstep * s, fy), 0.22 * s, 0.16 * s, 1.0)        # dragged leg
-    chest = (hip[0] + 0.1 * s + 0.3 * sway * s, hip[1] - 1.5 * s)
-    capsule(c, hip, chest, 0.42 * s, 0.5 * s, 1.0)
-    head = (chest[0] + 0.25 * s * (1 - look), chest[1] - 0.5 * s - 0.25 * look * s)
-    c.ellipse(head[0], head[1], 0.33 * s, 0.38 * s, 1.0)
-    for side in (-1, 1):                                   # arms hanging, swinging loosely
-        sw = 0.3 * np.sin(phase + (0 if side > 0 else np.pi))
-        capsule(c, (chest[0] + side * 0.4 * s, chest[1] + 0.1 * s), (chest[0] + side * 0.5 * s + sw * s, chest[1] + 1.6 * s), 0.13 * s, 0.11 * s, 1.0)
-    return head, s
+    h = F / z * 0.62 * 4.4; q = np.sin(phase) if phase is not None else 0.0
+    d = human.front(c, fx + 0.03 * h * q, fy, h, phase=phase, sway=2.6, tilt=0.55 * (1 - look) + 0.06 * q, droop=0.055,
+                    arms=((0.02 + 0.05 * q, 0.03, 0.0), (0.16 - 0.05 * q, 0.10, 0.45)))
+    return d["head"], h / 4.4
 
 
 def frame(f):
@@ -70,7 +61,7 @@ def frame(f):
     img = hall(light)
     if t < 16.5:
         z = keyframes(t, [(0.0, 15.0), (1.0, 15.0), (15.4, 2.3), (16.5, 2.3)])
-        phase = 2 * np.pi * 0.7 * t * (t < 15.4)
+        phase = 2 * np.pi * 0.7 * t if t < 15.4 else None
         look = smoothstep(15.2, 16.0, t)
         c = Canvas(SS, 0.0)
         head, s = shambler(c, z, phase, look)

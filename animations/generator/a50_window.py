@@ -3,6 +3,7 @@ We're in a dark room. Outside: a lamp-lit street, snow falling. Someone walks pa
 turns, comes right up to the glass, cups their hands round their eyes and peers in, breath fogging the pane.
 Left. Right. Nothing. They leave."""
 import numpy as np
+import human
 from oled import W, H, Canvas, downsample, finish, smoothstep, keyframes, spline, capsule
 
 T, DUR, SS = 196, 102, 3
@@ -14,18 +15,24 @@ STREET = 44.0
 
 
 def walker(c, x, s, phase, facing=1):
-    """A simple walking silhouette, feet at STREET (or lower when closer), scale s."""
-    fy = STREET + (s - 0.5) * 10
-    hip = (x, fy - 11 * s)
-    for k in (0, np.pi):
-        a = 0.45 * np.sin(phase + k)
-        capsule(c, hip, (x + np.sin(a) * 11 * s, fy), 1.4 * s, 1.0 * s, 1.0)
-    c.poly(spline([(x - 3.2 * s, hip[1]), (x - 3.8 * s, hip[1] - 9 * s), (x, hip[1] - 12 * s), (x + 3.8 * s, hip[1] - 9 * s),
-                   (x + 3.2 * s, hip[1])], n=4), 1.0)
-    for k in (np.pi, 0):
-        a = 0.35 * np.sin(phase + k)
-        capsule(c, (x, hip[1] - 10 * s), (x + np.sin(a) * 8 * s, hip[1] - 2.5 * s), 1.1 * s, 0.9 * s, 1.0)
-    c.ellipse(x + 0.4 * s * facing, hip[1] - 15 * s, 2.6 * s, 3.0 * s, 1.0)
+    """Someone walking, or standing if phase is None. Feet at STREET (lower when closer), scale s."""
+    human.side(c, x, STREET + (s - 0.5) * 10, 31 * s, phase=phase, facing=facing, coat=True, lean=0.06)
+
+
+def bust(c, x, y):
+    """Up at the glass: head and shoulders, hands cupped round the eyes."""
+    c.poly(spline([(x - 33, 66), (x - 29, 55), (x - 20, 49.5), (x - 8, 46), (x - 4.2, 42), (x + 4.2, 42), (x + 8, 46), (x + 20, 49.5),
+                   (x + 29, 55), (x + 33, 66)], n=8), 1.0)
+    c.poly(spline([(x, y - 10.5), (x + 5.6, y - 8.6), (x + 7.6, y - 3), (x + 7.0, y + 3), (x + 4.6, y + 8), (x, y + 10.4),
+                   (x - 4.6, y + 8), (x - 7.0, y + 3), (x - 7.6, y - 3), (x - 5.6, y - 8.6)], n=8), 1.0)
+    capsule(c, (x, y + 6), (x, 45), 3.9, 4.6, 1.0)
+    for k in (-1, 1):
+        wrist = (x + k * 13.0, y + 7.5)
+        capsule(c, (x + k * 23, 66), wrist, 4.0, 2.3, 1.0)                          # forearm
+        capsule(c, wrist, (x + k * 11.6, y + 1.0), 2.5, 2.9, 1.0)                   # heel of the hand
+        for i, (dx, dy) in enumerate(((13.4, -7.6), (11.6, -9.0), (9.6, -9.2), (7.8, -8.0))):    # fingers curling over the brow
+            mid = (x + k * (12.6 - i * .9), y - 3.6 - i * .5)
+            capsule(c, (x + k * (12.4 - i * .8), y + .5), mid, 1.1, 1.0, 1.0); capsule(c, mid, (x + k * dx, y + dy), 1.0, .8, 1.0)
 
 
 def frame(f):
@@ -46,22 +53,17 @@ def frame(f):
     # people: a passer-by far off, then the one who looks in
     c = Canvas(SS, 0.0)
     if t < 6.0:
-        walker(c, keyframes(t, [(0.0, 20.0), (6.0, 190.0)]), 0.5, 2 * np.pi * 1.6 * t)
+        walker(c, keyframes(t, [(0.0, 20.0), (6.0, 190.0)]), 0.5, 2 * np.pi * 1.25 * t)
     if 4.4 < t < 18.0:
         x = keyframes(t, [(4.4, 200.0), (7.0, 112.0), (14.2, 104.0), (18.0, 10.0)])
         s = keyframes(t, [(4.4, 0.55), (7.2, 0.55), (8.8, 1.65), (14.0, 1.65), (15.4, 0.55), (18.0, 0.55)])
         walking = t < 7.2 or t > 15.2
         if s < 1.2:
-            walker(c, x, s, 2 * np.pi * 1.5 * t * walking)
+            walker(c, x, s, 2 * np.pi * 1.25 * t if walking else None, facing=-1)
         else:                                            # up at the glass: head and cupped hands
             look = 3 * np.sin(2 * np.pi * 0.35 * (t - 9.2)) * smoothstep(9.2, 9.8, t)
             hx_, hy_ = x + look, 29.0
-            c.poly(spline([(hx_ - 34, 64), (hx_ - 26, 50), (hx_ - 10, 44), (hx_ + 10, 44), (hx_ + 26, 50), (hx_ + 34, 64)], n=6), 1.0)
-            capsule(c, (hx_, 46), (hx_, hy_ + 6), 4.5, 4.5, 1.0)                 # neck
-            c.ellipse(hx_, hy_, 8.0, 10.0, 1.0)                                  # head
-            for side in (-1, 1):                         # forearms up, hands flat on the glass beside the eyes
-                capsule(c, (hx_ + side * 20, 62), (hx_ + side * 11, hy_ + 2), 3.2, 2.6, 1.0)
-                c.ellipse(hx_ + side * 10.5, hy_ - 2, 2.8, 5.5, 1.0)
+            bust(c, hx_, hy_)
     people = c.raw()
     rim = np.clip(people - np.roll(people, -2 * SS, axis=1), 0, 1) * (0.4 + 1.2 * np.exp(-((GX - LAMP[0]) / 50) ** 2))      # lamp catching their edges
     out_img = np.where(people > 0.5, 0.015 + 0.25 * rim, out_img)

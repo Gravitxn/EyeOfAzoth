@@ -3,6 +3,7 @@ Only the torch beam shows anything. Stains, pipes. Someone standing at the far e
 onto them and they're gone, leaving words on the wall. The torch dies. Two eyes, very close, in the dark.
 The torch comes back on. Nothing there."""
 import numpy as np
+import human
 from oled import W, H, Canvas, downsample, finish, draw_text, smoothstep, keyframes, lit, capsule
 
 T, DUR, SS = 196, 102, 3
@@ -60,10 +61,7 @@ def frame(f):
         fx, fy = P(0.15, 0.0, ZEND - 0.3)
         s = F / (ZEND - 0.3 - cz)
         fc = Canvas(SS, 0.0)
-        capsule(fc, (fx, fy - 0.9 * s), (fx, fy - 1.45 * s), 0.18 * s, 0.2 * s, 1.0)
-        fc.ellipse(fx, fy - 1.62 * s, 0.12 * s, 0.14 * s, 1.0)
-        capsule(fc, (fx - 0.06 * s, fy - 0.9 * s), (fx - 0.07 * s, fy), 0.07 * s, 0.06 * s, 1.0)
-        capsule(fc, (fx + 0.06 * s, fy - 0.9 * s), (fx + 0.07 * s, fy), 0.07 * s, 0.06 * s, 1.0)
+        human.front(fc, fx, fy, 1.85 * s, tilt=0.3, arms=((0.05, 0.0, 0.0), (0.05, 0.0, 0.0)))
         fm = fc.raw()
         img = np.where(fm > 0.5, 0.01 + 0.04 * spot * torch, img)
     out = downsample(np.clip(img, 0, 1), SS)
