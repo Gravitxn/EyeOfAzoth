@@ -47,3 +47,6 @@ jobs:
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3   # v3.1.0
         with:
           files: EyeOfAzoth.zip
+          name: Eye of Azoth ${{ github.ref_name }} (beta)
+          body_path: docs/RELEASE_NOTES.md
+          prerelease: true

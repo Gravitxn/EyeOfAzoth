@@ -1,7 +1,7 @@
 """#9 I daren't take my eyes off him. Goodness knows what he's hiding under the desk...
 v2: curved outlines, lamp-lit 3D-style shading, breathing, natural blinks, a guilty glance."""
 import numpy as np
-from oled import W, H, Canvas, downsample, finish, smoothstep, keyframes, spline, lit
+from oled import W, H, Canvas, downsample, finish, smoothstep, keyframes, spline, lit, capsule
 
 T, DUR, SS = 196, 102, 4
 gy, gx = np.mgrid[0:H * SS, 0:W * SS].astype(np.float32)
@@ -46,9 +46,9 @@ def frame(f):
     img += 0.0
 
     # --- jacket ---
-    jm = mask(lambda c: c.poly(spline([(CX - 34, 66), (CX - 31, sh + 9), (CX - 25, sh + 1.5), (CX - 14, sh - 2), (CX - 6, sh - 3.2),
-                                        (CX + 6, sh - 3.2), (CX + 14, sh - 2 + rdrop * 0.5), (CX + 25, sh + 1.5 + rdrop),
-                                        (CX + 31, sh + 9 + rdrop), (CX + 34, 66)]), 1.0))
+    jm = mask(lambda c: c.poly(spline([(CX - 21, 66), (CX - 20.5, sh + 10), (CX - 21.5, sh + 3), (CX - 17, sh - .6), (CX - 7, sh - 3.2),
+                                        (CX + 7, sh - 3.2), (CX + 17, sh - .6 + rdrop * 0.6), (CX + 21.5, sh + 3 + rdrop),
+                                        (CX + 20.5, sh + 10 + rdrop), (CX + 21, 66)]), 1.0))
     jacket = lit(jm, KEY, blur=3 * SS, base=0.30, amb=0.3)
     img = img * (1 - jm) + jacket
     # shirt V, lapels, tie
@@ -133,11 +133,11 @@ def frame(f):
     img += 0.06 * g(hx, my + 1.4, 2.2, 0.5) * hm                               # lower lip highlight
 
     # --- arms and hands ---
-    am = mask(lambda c: (c.poly(spline([(CX - 25, sh + 1.5), (CX - 33, sh + 9), (CX - 30, DESK - 2), (CX - 22, DESK + 0.5),
-                                        (CX - 15, DESK + 0.5), (CX - 18, sh + 8)]), 1.0),
-                         c.poly(spline([(CX + 25, sh + 1.5 + rdrop), (CX + 33, sh + 9 + rdrop), (CX + 30, DESK + 3),
-                                        (CX + 20, DESK + 3), (CX + 18, sh + 8 + rdrop)]), 1.0)))
-    img = img * (1 - am) + lit(am, KEY, blur=3 * SS, base=0.28, amb=0.3)
+    for side, el, wr in ((-1, (CX - 26.5, DESK - 3.2), (CX - 18, DESK - 1.4)), (1, (CX + 25.5 + shift * .4, DESK - 1.0 + rdrop), (CX + 22 + shift, DESK + 6))):
+        shp = (CX + side * 19.0, sh + 3.2 + (rdrop if side > 0 else 0))
+        img = img * (1 - .4 * np.exp(-((GX - CX - side * 17.5) / 1.3) ** 2) * (GY > sh + 6))                      # shadow between arm and body
+        am = mask(lambda c: (capsule(c, shp, el, 4.1, 3.5, 1.0), capsule(c, el, wr, 3.4, 2.5, 1.0)))
+        img = img * (1 - am) + lit(am, KEY, blur=2 * SS, base=0.34, amb=0.25)
     # shirt cuff + left hand resting on the desk, index finger lifts once (impatience)
     tap = 1.0 * max(0.0, np.sin(np.pi * (t - 6.2) / 0.35)) if 6.2 < t < 6.55 else 0.0
     hdm = mask(lambda c: (

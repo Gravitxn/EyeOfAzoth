@@ -19,6 +19,9 @@ straight back to sleep.
 > [Claude](https://claude.ai), an AI model made by Anthropic. Gravitxn came up with the
 > idea, directed it and tested everything on a real keyboard. See [AUTHORS.md](AUTHORS.md).
 
+> **Beta.** It has run daily on one keyboard, a ROG Azoth (M701) on its 2.4 GHz receiver. If yours is different,
+> see *Hardware* below, and please say how it went. This is a hobby project, so replies may take a week or two.
+
 ## What it does
 
 - **The Archive:** browse and preview every animation, pixel-perfect, with the keyboard's icon zones marked.

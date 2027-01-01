@@ -93,8 +93,8 @@ def pose(t):
 
 def body_points(lean, sigh):
     """Torso outline (facing right), rotated about the hip by `lean`."""
-    P = [(37, 46), (36, 38), (37, 31), (40.5, 25.5 - sigh * 0.6), (45, 22.5 - sigh * 0.8), (50, 22.2 - sigh * 0.8),
-         (53.5, 24.5 - sigh * 0.5), (55.5, 30), (56.5, 37), (55, 44), (51, 47.5)]
+    P = [(41.5, 47), (40.6, 40), (39.4, 33), (41.0, 27.0 - sigh * 0.5), (44.6, 23.4 - sigh * 0.7), (49.0, 22.4 - sigh * 0.8),
+         (52.6, 24.4 - sigh * 0.5), (55.0, 29.5 - sigh * 0.3), (54.2, 36), (53.6, 42), (54.0, 47.5)]
     return rot(P, HIP[0], HIP[1], lean)
 
 
@@ -132,7 +132,11 @@ def frame(f):
     bd = Canvas(SS, 0.0)
     bd.poly(spline(body_points(lean, sigh)), 1.0)
     bdm = bd.raw()
-    img = img * (1 - bdm) + lit(bdm, KEY, blur=3 * SS, base=0.38, amb=0.3)
+    img = img * (1 - bdm) + lit(bdm, KEY, blur=2.4 * SS, base=0.44, amb=0.22)
+    for x0, y0, x1, y1 in ((43, 30, 50, 36), (42, 37, 50, 41), (44, 43, 53, 44.5)):           # creases in the shirt
+        (ax, ay), (bx, by) = rot([(x0, y0), (x1, y1)], HIP[0], HIP[1], lean)
+        cr = Canvas(SS, 0.0); cr.line([(ax, ay), ((ax + bx) / 2, (ay + by) / 2 + 1.0), (bx, by)], 1.0, 0.5)
+        img = img * (1 - 0.30 * cr.raw() * bdm)
 
     # head (profile, facing right) on the neck
     neck_base = rot([(52.0, 24.5 - sigh * 0.6)], HIP[0], HIP[1], lean)[0]
@@ -216,8 +220,8 @@ def frame(f):
         wrist = (nwx, nwy)
     ex, ey = ik2(shoulder[0], shoulder[1], wrist[0], wrist[1], L1, L2, bend=1)
     ar = Canvas(SS, 0.0)
-    capsule(ar, shoulder, (ex, ey), 3.6, 2.8, 1.0)
-    capsule(ar, (ex, ey), wrist, 2.7, 1.9, 1.0)
+    capsule(ar, shoulder, (ex, ey), 3.1, 2.3, 1.0)
+    capsule(ar, (ex, ey), wrist, 2.3, 1.45, 1.0)
     arm = ar.raw()
     hand = Canvas(SS, 0.0)
     if mode == "fist":

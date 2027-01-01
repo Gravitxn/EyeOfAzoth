@@ -2,6 +2,7 @@
 Polishing a glass under a low lamp. He sets it down, looks up, and leans in:
 "TAKE THE LONG WAY / HOME TONIGHT." Then he slides a drink across and goes back to polishing."""
 import numpy as np
+import human
 from oled import (W, H, Canvas, downsample, finish, draw_text, smoothstep, keyframes, spline, lit, capsule, ik2)
 
 T, DUR, SS = 196, 102, 4
@@ -35,74 +36,78 @@ BACK = backdrop()
 
 
 def pose(t):
-    # hand targets: (x, y) for left hand (holding the glass) and right hand (cloth)
-    polish = 2 * np.pi * 1.25 * t
-    rest_l = (CX - 6.0, 37.5)
-    rest_r = (CX + 4 + 3.2 * np.cos(polish), 34.5 + 2.0 * np.sin(polish))
+    # left hand holds the glass, right hand works the cloth round the rim
+    polish = 2 * np.pi * 1.1 * t
     k_set = smoothstep(6.6, 7.6, t) * (1 - smoothstep(17.6, 18.8, t))
     lean = keyframes(t, [(0, 0.0), (7.6, 0.0), (8.4, 1.0), (16.0, 1.0), (16.6, 0.4), (18.6, 0.0), (20, 0.0)])
     look = keyframes(t, [(0, 0.0), (7.4, 0.0), (8.0, 1.0), (16.2, 1.0), (17.8, 0.0), (20, 0.0)])
     slide = smoothstep(15.6, 16.4, t) * (1 - smoothstep(17.0, 17.6, t))
-    lh = (rest_l[0] * (1 - k_set) + (CX - 12) * k_set, rest_l[1] * (1 - k_set) + (COUNTER - 1) * k_set)
-    rh = (rest_r[0] * (1 - k_set) + (CX + 12 + 14 * slide) * k_set, rest_r[1] * (1 - k_set) + (COUNTER - 1) * k_set)
-    talk = 0.0
-    if 8.6 < t < 15.2:
-        talk = abs(np.sin(2 * np.pi * 5.5 * t)) * (0.6 + 0.4 * np.sin(2 * np.pi * 1.3 * t))
+    mix = lambda p, q: (p[0] * (1 - k_set) + q[0] * k_set, p[1] * (1 - k_set) + q[1] * k_set)
+    lh = mix((CX - 4.5, 39.5), (CX - 17, COUNTER - 1.2))
+    rh = mix((CX + 4.0 + 1.6 * np.cos(polish), 34.8 + 0.9 * np.sin(polish)), (CX + 17 + 13 * slide, COUNTER - 1.2))
+    talk = abs(np.sin(2 * np.pi * 3.1 * t)) * (0.55 + 0.45 * np.sin(2 * np.pi * 0.9 * t)) if 8.6 < t < 15.0 else 0.0
     return lh, rh, lean, look, talk, k_set
+
+
+KEY = (-0.45, -0.75, 0.45)                                    # the lamp hangs a little to his right
+
+
+def part(img, draw, base, blur=2.0, amb=0.25):
+    """Paint one lit shape over the picture."""
+    c = Canvas(SS, 0.0); draw(c); m = c.raw()
+    return img * (1 - m) + lit(m, light=KEY, blur=blur * SS, base=base, amb=amb)
 
 
 def frame(f):
     t = f * DUR / 1000.0
     lh, rh, lean, look, talk, k_set = pose(t)
-    img = BACK * LAMP * 0.9
-    fig = Canvas(SS, 0.0); shirt = Canvas(SS, 0.0); dark = Canvas(SS, 0.0); skin = Canvas(SS, 0.0)
-    hy = 13.5 + 2.2 * lean - 1.2 * (1 - look)                # head drops while polishing, leans in to talk
-    sy = 24.0 + 1.6 * lean
-    # torso: shoulders to counter, waistcoat with shirt showing at the V and sleeves
-    fig.poly(spline([(CX - 15, sy + 1), (CX - 7, sy - 1.5), (CX + 7, sy - 1.5), (CX + 15, sy + 1),
-                     (CX + 16, COUNTER + 2), (CX - 16, COUNTER + 2)], n=6), 1.0)
-    shirt.poly([(CX - 4, sy - 1.5), (CX + 4, sy - 1.5), (CX, sy + 9)], 1.0)
-    dark.poly([(CX - 1.2, sy + 0.5), (CX + 1.2, sy + 0.5), (CX + 0.8, sy + 5), (CX - 0.8, sy + 5)], 1.0)   # tie
-    # neck and head
-    capsule(skin, (CX, sy - 1), (CX, hy + 6), 2.8, 2.6, 1.0)
-    head_pts = [(CX, hy - 8.5), (CX + 6.2, hy - 5), (CX + 6.6, hy + 1), (CX + 4.2, hy + 6.5), (CX, hy + 8.5),
-                (CX - 4.2, hy + 6.5), (CX - 6.6, hy + 1), (CX - 6.2, hy - 5)]
-    skin.poly(spline(head_pts, n=8), 1.0)
-    # arms: shoulders -> elbows -> hands, sleeves (shirt) rolled to the elbow
+    breath = 0.35 * np.sin(2 * np.pi * t / 4.0)
+    img = BACK * LAMP * 0.75
+    sy = 27.6 + 1.2 * lean - breath
+    hx, hy = CX + 0.5 * np.sin(2 * np.pi * t / 6.7), 13.6 + 1.4 * lean + 1.0 * (1 - look) - breath * .6
+    # shirt: square shoulders; then waistcoat, collar, bow tie
+    img = part(img, lambda c: c.poly(spline([(CX - 20, 50), (CX - 19.5, sy + 5), (CX - 15.5, sy + .6), (CX - 7, sy - 1.9), (CX + 7, sy - 1.9),
+                                              (CX + 15.5, sy + .6), (CX + 19.5, sy + 5), (CX + 20, 50)], n=6), 1.0), 0.62, blur=2.6)
+    img = part(img, lambda c: (c.poly(spline([(CX - 12.5, sy - .3), (CX - 9, sy - 1.3), (CX - 4, sy + 7), (CX, sy + 12.5), (CX, 50), (CX - 15, 50), (CX - 14.5, sy + 8)], n=5), 1.0),
+                               c.poly(spline([(CX + 12.5, sy - .3), (CX + 9, sy - 1.3), (CX + 4, sy + 7), (CX, sy + 12.5), (CX, 50), (CX + 15, 50), (CX + 14.5, sy + 8)], n=5), 1.0)), 0.22)
+    for k in range(2):
+        img = part(img, lambda c: c.ellipse(CX + .2, sy + 14.5 + k * 3, .6, .6, 1.0), 0.6, blur=.5)
+    img = part(img, lambda c: c.poly([(hx - 3.6, hy + 6), (hx + 3.6, hy + 6), (CX + 4.2, sy + .2), (CX - 4.2, sy + .2)], 1.0), 0.48)        # neck
+    img = img * (1 - .45 * np.exp(-(((GX - hx) / 5) ** 2 + ((GY - hy - 11.3) / 1.6) ** 2)) * (GY < sy))
+    img = part(img, lambda c: (c.poly([(CX - 4.6, sy - 2.2), (CX - .3, sy + 1.6), (CX - 3.6, sy + 3.0), (CX - 6.0, sy - .8)], 1.0),
+                               c.poly([(CX + 4.6, sy - 2.2), (CX + .3, sy + 1.6), (CX + 3.6, sy + 3.0), (CX + 6.0, sy - .8)], 1.0)), 0.85, blur=.8, amb=.5)
+    img = part(img, lambda c: (c.poly([(CX, sy + 1.8), (CX - 3.3, sy + .3), (CX - 3.3, sy + 3.5)], 1.0), c.poly([(CX, sy + 1.8), (CX + 3.3, sy + .3), (CX + 3.3, sy + 3.5)], 1.0),
+                               c.ellipse(CX, sy + 1.9, .8, .9, 1.0)), 0.14, blur=.8)
+    blink = any(abs(t - b) < .09 for b in (2.3, 5.2, 9.9, 13.1, 16.9))
+    fv, fm = human.face(GX, GY, SS, hx, hy, s=.92, key=KEY, look=(0.0, 1.0 - look), open_=.12 if blink else .45 + .5 * look,
+                        brow=.5 * look * (t < 15.5) - .1, talk=talk, smile=smoothstep(15.0, 15.6, t) * (1 - smoothstep(17.6, 18.2, t)), moustache=True)
+    img = img * (1 - fm) + fv * fm
+    # arms: sleeves rolled to the elbow, bare forearms, hands that hold things
     for side, hand in ((-1, lh), (1, rh)):
-        sh = (CX + side * 12.5, sy + 1.5)
-        el = ik2(sh[0], sh[1], hand[0], hand[1], 10.5, 10.5, bend=side)
-        capsule(shirt, sh, el, 2.9, 2.3, 1.0)
-        capsule(skin, el, hand, 2.0, 1.6, 1.0)
-        skin.ellipse(hand[0], hand[1], 2.1, 1.9, 1.0)
-    m_fig = np.clip(fig.raw() + shirt.raw() + skin.raw(), 0, 1)
-    shade = lit(m_fig, light=(0.1, -0.9, 0.45), blur=1.6 * SS, base=1.0, amb=0.25)
-    body = shade * 0.26
-    body = np.where(shirt.raw() > 0.5, shade * 0.62, body)
-    body = np.where(skin.raw() > 0.5, shade * 0.78, body)
-    body = np.where(dark.raw() > 0.5, shade * 0.12, body)
-    # face details: hair, brow shadow, eyes (glint when he looks up), moustache, mouth
-    hair = (GY < hy - 3.2 + 1.2 * np.abs(GX - CX) / 6) & (skin.raw() > 0.5) & (GY < hy + 1)
-    body = np.where(hair, shade * 0.12, body)
-    for ex in (CX - 2.6, CX + 2.6):
-        sock = np.exp(-(((GX - ex) / 1.8) ** 2 + ((GY - (hy + 0.3)) / 1.0) ** 2))
-        body *= 1 - 0.75 * sock
-        body = np.maximum(body, look * 0.7 * np.exp(-(((GX - ex) / 0.5) ** 2 + ((GY - (hy + 0.2)) / 0.5) ** 2)))
-    tash = np.exp(-(((GX - CX) / 3.2) ** 4 + ((GY - (hy + 4.0)) / 0.8) ** 2))
-    body = body * (1 - 0.8 * tash * (GY > hy + 3))
-    mouth = np.exp(-(((GX - CX) / 1.8) ** 2 + ((GY - (hy + 5.6)) / (0.35 + 0.8 * talk)) ** 2))
-    body = body * (1 - 0.85 * mouth)
-    img = img * (1 - m_fig) + body * np.clip(LAMP, 0.5, 1.2)
-    # the glass in his hands (or set down), with the cloth
-    gc = Canvas(SS, 0.0)
-    gxp, gyp = (lh[0] + 3 * (1 - k_set), lh[1] - 1)
-    gc.poly([(gxp - 2.8, gyp - 7), (gxp + 2.8, gyp - 7), (gxp + 2.2, gyp + 1), (gxp - 2.2, gyp + 1)], 1.0)
+        sh = (CX + side * 16.3, sy + 3.6)
+        el = ((CX + side * 20.5) * (1 - k_set) + (CX + side * 23.5) * k_set, 42.5 * (1 - k_set) + 38.5 * k_set)
+        img = img * (1 - .35 * np.exp(-(((GX - CX - side * 14.2) / 1.2) ** 2)) * (GY > sy + 6) * (GY < COUNTER))                            # arm's shadow on the body
+        img = part(img, lambda c: capsule(c, el, hand, 2.5, 1.55, 1.0), 0.68, blur=1.2)
+        img = part(img, lambda c: (capsule(c, sh, el, 3.5, 3.0, 1.0), capsule(c, el, (el[0] + (hand[0] - el[0]) * .22, el[1] + (hand[1] - el[1]) * .22), 3.0, 2.9, 1.0)), 0.66, blur=1.6)
+    # the glass in his hand (or set down), then the fingers that hold it
+    gxp, gyp = (CX - 1.0) * (1 - k_set) + (CX - 9.0) * k_set, 41.0 * (1 - k_set) + (COUNTER - .6) * k_set
+    gc = Canvas(SS, 0.0); gc.poly([(gxp - 2.9, gyp - 7.5), (gxp + 2.9, gyp - 7.5), (gxp + 2.3, gyp), (gxp - 2.3, gyp)], 1.0)
     gm = gc.raw()
-    glass = gm * (0.25 + 0.6 * smoothstep(gxp - 2.0, gxp - 1.2, GX) * (1 - smoothstep(gxp - 1.0, gxp - 0.2, GX)))
-    img = np.maximum(img * (1 - 0.5 * gm), glass)
-    if k_set < 0.5:
-        cl = Canvas(SS, 0.0); cl.ellipse(rh[0], rh[1] + 1, 3.2, 2.4, 1.0)
-        img = np.where(cl.raw() > 0.5, 0.55 * lit(cl.raw(), base=1.0), img)
+    shine = smoothstep(gxp - 2.0, gxp - 1.3, GX) * (1 - smoothstep(gxp - 1.0, gxp - 0.3, GX))
+    img = np.where(gm > .5, img * .55 + .13 + .55 * shine + .30 * (GY < gyp - 6.9), img)
+    hold = 1 - k_set
+    if hold > .5:
+        cl = lambda c: c.poly(spline([(rh[0] - 3.8, rh[1] - 1.0), (rh[0] + 1, rh[1] - 2.2), (rh[0] + 4.2, rh[1] + .4), (rh[0] + 3.4, rh[1] + 5.5), (rh[0] + .6, rh[1] + 3.4), (rh[0] - 1.8, rh[1] + 4.8)], n=5), 1.0)
+        img = part(img, cl, 0.80, blur=1.0, amb=.35)
+        for i in range(4):                                     # fingers round the glass, seen from the front
+            img = part(img, lambda c: capsule(c, (lh[0] - .6, lh[1] - 3.4 + i * 1.45), (gxp + 1.6 - .25 * i, gyp - 5.0 + i * 1.45), .72, .62, 1.0), 0.80, blur=.5)
+        for i in range(3):
+            img = part(img, lambda c: capsule(c, (rh[0] + 2.6, rh[1] - 1.3 + i * 1.3), (rh[0] - .8 + .3 * i, rh[1] - 1.5 + i * 1.3), .68, .6, 1.0), 0.78, blur=.5)
+    else:
+        for side, hd in ((-1, lh), (1, rh)):                   # flat on the bar, fingers a little spread
+            img = part(img, lambda c: c.ellipse(hd[0], hd[1] - .3, 2.5, 1.5, 1.0), 0.72, blur=.8)
+            for i in range(4):
+                img = part(img, lambda c: capsule(c, (hd[0] - side * (1.2 - .9 * i), hd[1] + .1), (hd[0] - side * (3.4 - 1.5 * i), hd[1] + 1.5), .62, .5, 1.0), 0.80, blur=.5)
     # the drink that slides across to you
     if 15.6 < t < 18.4:
         sx = CX + 12 + 95 * smoothstep(16.0, 17.6, t)
