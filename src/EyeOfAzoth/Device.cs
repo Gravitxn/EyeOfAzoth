@@ -9,6 +9,8 @@ using Microsoft.Win32.SafeHandles;
 class AzothException : Exception { public AzothException(string m) : base(m) { } }
 /// The keyboard answered "no" (FF AA). Often temporary: it does this while asleep or busy.
 class AzothRejected : AzothException { public AzothRejected(string m) : base(m) { } }
+/// It's there but not answering, which nearly always means it's asleep. Not a fault.
+class AzothAsleep : AzothException { public AzothAsleep() : base("The keyboard seems to be asleep. Press a key on it, then try again.") { } }
 
 class Azoth : IDisposable
 {
@@ -157,11 +159,19 @@ class Azoth : IDisposable
         return (r == null || r.Length < 5) ? -1 : r[4];
     }
 
+    /// Gives a sleeping keyboard about 10 seconds to wake up. Call it before anything a person asked for.
+    public void WaitAwake()
+    {
+        try { if (CmdPatient(new byte[] { 0x12, 0x01 }, 2, 1500, 3) != null) return; }
+        catch (AzothRejected) { }
+        throw new AzothAsleep();
+    }
+
     // ---- writes ----
     public void ShowPreset(int index)
     {
         if (index < 0 || index > 5) throw new AzothException("Built-in animations are numbered 0 to 5.");
-        if (Cmd(new byte[] { 0x61, 0x00, 0x00, 0x00, (byte)index }) == null) throw new AzothException("No reply to the preset command.");
+        if (CmdPatient(new byte[] { 0x61, 0x00, 0x00, 0x00, (byte)index }, 2, 1500, 1) == null) throw new AzothException("No reply to the preset command.");
     }
 
     static readonly int[] Pauses = { 250, 500, 1000, 2000, 3000, 3000 };

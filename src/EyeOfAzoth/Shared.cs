@@ -13,6 +13,11 @@ static class Paths
     public static string Animations { get { return Path.Combine(Dir, "animations"); } }
     public static string Log { get { return Path.Combine(Dir, "EyeOfAzoth-log.txt"); } }
     public static string Writes { get { return Path.Combine(Dir, "EyeOfAzoth-writes.txt"); } }
+    /// One count of writes for every copy of the app on this Windows account.
+    public static string SharedWrites
+    {
+        get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EyeOfAzoth", "writes.txt"); }
+    }
     public static string State { get { return Path.Combine(Dir, "EyeOfAzoth-state.txt"); } }
     public static string Schedule { get { return Path.Combine(Animations, "schedule.txt"); } }
     public static string BatteryLow { get { return Path.Combine(Animations, "system", "battery_low.bin"); } }
@@ -67,27 +72,54 @@ static class OneAtATime
     }
 }
 
-/// Protects the keyboard's memory: at most N writes in any 24 hours, from any program.
+/// Protects the keyboard's memory: at most N writes in any 24 hours, from any program and any copy of the app.
 /// The last one is kept back for the low-battery warning.
 static class Budget
 {
     public const int Max = 8;
     public static bool Allows(bool batteryWarning) { return Used() < (batteryWarning ? Max : Max - 1); }
-    public static int Used()
+
+    /// The shared count, plus whatever this folder counted for itself (versions before 0.9.1 did).
+    public static int Used() { return Count(Paths.SharedWrites) + Count(Paths.Writes); }
+
+    static int Count(string file)
     {
-        if (!File.Exists(Paths.Writes)) return 0;
-        int n = 0;
-        foreach (var line in File.ReadAllLines(Paths.Writes))
+        for (int attempt = 0; ; attempt++)
         {
-            DateTime d;
-            if (DateTime.TryParse(line.Split('\t')[0], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d)
-                && d.ToUniversalTime() > DateTime.UtcNow.AddHours(-24)) n++;
+            try
+            {
+                int n = 0;
+                using (var r = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)))
+                    for (string line; (line = r.ReadLine()) != null; )
+                    {
+                        DateTime d;
+                        if (DateTime.TryParse(line.Split('\t')[0], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d)
+                            && d.ToUniversalTime() > DateTime.UtcNow.AddHours(-24)) n++;
+                    }
+                return n;
+            }
+            catch (FileNotFoundException) { return 0; }
+            catch (DirectoryNotFoundException) { return 0; }
+            catch (Exception)
+            {
+                if (attempt >= 3) return Max;      // can't tell how many there were: allow none
+                Thread.Sleep(50);
+            }
         }
-        return n;
     }
-    public static void Record(string what)
+
+    /// Call just before a write, while holding the keyboard. Checks the limit again, because another
+    /// program may have used the last one since the button was clicked.
+    public static void Spend(string what, bool batteryWarning = false)
     {
-        File.AppendAllText(Paths.Writes, DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\t" + what + Environment.NewLine);
+        if (!Allows(batteryWarning)) throw new AzothException("The write limit for the last 24 hours has been reached. Nothing was sent. Try again later.");
+        string line = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\t" + what + Environment.NewLine;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Paths.SharedWrites));
+            File.AppendAllText(Paths.SharedWrites, line);
+        }
+        catch (Exception) { File.AppendAllText(Paths.Writes, line); }      // at least count it for this copy
     }
 }
 

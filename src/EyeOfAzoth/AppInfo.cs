@@ -16,4 +16,4 @@ using System.Reflection;
 [assembly: AssemblyVersion(AppInfo.Version + ".0")]
 [assembly: AssemblyFileVersion(AppInfo.Version + ".0")]
 
-static class AppInfo { public const string Version = "0.9.0"; }
+static class AppInfo { public const string Version = "0.9.1"; }

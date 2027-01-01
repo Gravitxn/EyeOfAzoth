@@ -24,7 +24,7 @@ static class Program
         {
             kb = Azoth.Find();
             Logger.Write("Connected: " + kb.Model + " (PID " + kb.Pid.ToString("X4") + "), " + kb.Chunk + " bytes per packet");
-            Status(kb);
+            kb.WaitAwake(); Status(kb);
             while (true)
             {
                 Console.WriteLine();
@@ -40,6 +40,7 @@ static class Program
                 if (c == "0" || c == "") break;
                 try
                 {
+                    if (c == "1" || c == "2" || c == "3") kb.WaitAwake();
                     if (c == "1") Status(kb);
                     else if (c == "2") Preset(kb);
                     else if (c == "3") UploadMenu(kb);
@@ -47,9 +48,11 @@ static class Program
                     else if (c == "5") AutoOn();
                     else if (c == "6") AutoOff();
                 }
+                catch (AzothAsleep e) { Logger.Write(e.Message); }
                 catch (AzothException e) { Logger.Write("PROBLEM: " + e.Message); }
             }
         }
+        catch (AzothAsleep e) { Logger.Write(e.Message); Pause(); }
         catch (AzothException e) { Logger.Write("PROBLEM: " + e.Message); Pause(); }
         catch (Exception e) { Logger.Write("UNEXPECTED ERROR: " + e); Pause(); }
         finally
@@ -120,7 +123,7 @@ static class Program
         if (!int.TryParse((Console.ReadLine() ?? "").Trim(), out i) || i < 0 || i > 5) { Console.WriteLine("Please enter a number from 0 to 5."); return; }
         if (!Confirm("switch the screen to built-in animation " + i + " (your uploaded animation stays stored)")) return;
         if (!Agreed(kb)) return;
-        Budget.Record("preset " + i);
+        Budget.Spend("preset " + i);
         kb.ShowPreset(i);
         var st = State.Load(); st.LastDay = DateTime.Now.ToString("yyyy-MM-dd"); st.Save();   // the helper leaves it until tomorrow
         Logger.Write("Done: showing built-in animation " + i + ". Screen now reports: " + Content(kb.ScreenContent()));
@@ -148,7 +151,7 @@ static class Program
         if (!Confirm(string.Format("upload {0} ({1} frames, {2:0.0} s loop, {3} packets, about {4} s) to the keyboard's custom slot.{5}",
             Anim.Rel(path), frames, ms / 1000.0, packets, Math.Max(1, packets / 260), warn))) return;
         if (!Agreed(kb)) return;
-        Budget.Record("upload " + Anim.Rel(path));
+        Budget.Spend("upload " + Anim.Rel(path));
         var sw = Stopwatch.StartNew();
         Logger.Write("Uploading " + Anim.Rel(path) + " ...");
         var st = State.Load(); st.UploadStarting(Anim.Rel(path));

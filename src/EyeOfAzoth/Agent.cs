@@ -94,7 +94,7 @@ static class Agent
                 return "bad file " + Anim.Rel(target);
             }
             Logger.Write("[auto] uploading " + Anim.Rel(target) + " (" + reason + ")");
-            Budget.Record("auto upload " + Anim.Rel(target));
+            Budget.Spend("auto upload " + Anim.Rel(target), toBatteryMode);
             st.UploadStarting(Anim.Rel(target));
             var sw = System.Diagnostics.Stopwatch.StartNew();
             try

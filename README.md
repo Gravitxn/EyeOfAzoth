@@ -51,16 +51,21 @@ straight back to sleep.
    and not yet code-signed: click **More info → Run anyway**.
 4. To have it change by itself every day, click **BEGIN THE RITE**.
 
+**Updating?** Close the window, then unzip the new version over the old folder and replace the files. Your settings
+and your own animations stay. Using a new folder instead? Click **END THE RITE** in the old one first.
+
 No installer, no admin rights, nothing else to download: it runs on the .NET Framework 4.8 that's
 already part of Windows 10 and 11.
 
 ## Remove
 
-There's no installer, so removing it is two steps. Do them in this order:
+There's no installer, so removing it takes a minute. Do these in this order:
 
 1. Open `EyeOfAzoth.exe` and click **END THE RITE**. This removes the scheduled task.
    If you'd like a built-in animation back, choose one and click **SHOW BUILT-IN**.
 2. Close the window and delete the folder.
+3. Optional: delete `%LOCALAPPDATA%\EyeOfAzoth`, a tiny folder holding the count of recent writes.
+   Leave it for a day if you're reinstalling, so the count stays right.
 
 Already deleted the folder? Paste this into PowerShell to remove the leftover task:
 
@@ -94,8 +99,8 @@ firmware version and battery, writing `AzothCheck-report.txt`. Please add that t
   firmware/battery/screen queries (`12 00`, `12 01`, `21 00`), pick a built-in animation (`61 00`),
   and the custom-animation upload (`61 01`, `61 02`, `61 03`).
 - Uploads are stored in the keyboard's flash memory, which wears out after very many writes.
-  Eye of Azoth allows at most **8 writes in any 24 hours**, from any of its programs, and keeps the last one
-  for the low-battery warning. Daily use is 1-3.
+  Eye of Azoth allows at most **8 writes in any 24 hours**, counted across all its programs and every copy
+  on your Windows account, and keeps the last one for the low-battery warning. Daily use is 1-3.
 - Nothing reads game memory or injects into anything. It only talks to the keyboard over USB HID.
 - The keyboard can't send its current picture back, so take a photo first if you care about it.
   You can always return to a built-in animation (0-5) from the window.

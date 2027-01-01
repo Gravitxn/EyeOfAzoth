@@ -379,7 +379,8 @@ class MainForm : Form
             if (m == null) { result = "The background helper is using the keyboard right now. Try again in a couple of minutes."; bad = true; }
             else
             {
-                try { using (var kb = Azoth.Find()) result = work(kb); }
+                try { using (var kb = Azoth.Find()) { kb.WaitAwake(); result = work(kb); } }
+                catch (AzothAsleep ex) { result = ex.Message; Logger.Write(ex.Message); }
                 catch (AzothException ex) { result = ex.Message; bad = true; Logger.Write("PROBLEM: " + ex.Message); }
                 catch (Exception ex) { result = "Unexpected error: " + ex.Message; bad = true; Logger.Write("UNEXPECTED ERROR: " + ex); }
                 finally { m.ReleaseMutex(); m.Dispose(); }
@@ -399,7 +400,7 @@ class MainForm : Form
     {
         autoOn = Scheduler.IsOn();
         UpdateAuto();
-        WithKeyboard("Listening for the keyboard...", kb =>
+        WithKeyboard("Listening for the keyboard... If it's asleep, press a key on it.", kb =>
         {
             var p = kb.Battery();
             Ui((Action)(() =>
@@ -440,7 +441,7 @@ class MainForm : Form
         WithKeyboard("Inscribing " + Pretty(Anim.Rel(path)) + "...", kb =>
         {
             if (!Agreed(kb)) return "Cancelled. Nothing was sent to the keyboard.";
-            Budget.Record("upload " + Anim.Rel(path));
+            Budget.Spend("upload " + Anim.Rel(path));
             Logger.Write("Uploading " + Anim.Rel(path) + " ...");
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var st = State.Load(); st.UploadStarting(Anim.Rel(path));
@@ -461,7 +462,7 @@ class MainForm : Form
         WithKeyboard("Switching to built-in " + idx + "...", kb =>
         {
             if (!Agreed(kb)) return "Cancelled. Nothing was sent to the keyboard.";
-            Budget.Record("preset " + idx);
+            Budget.Spend("preset " + idx);
             kb.ShowPreset(idx);
             var st = State.Load(); st.LastDay = DateTime.Now.ToString("yyyy-MM-dd"); st.Save();
             string msg = "Showing built-in " + idx + ". Our animation stays stored. Screen: " + Content(kb.ScreenContent());

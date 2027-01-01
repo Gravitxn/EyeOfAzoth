@@ -40,7 +40,7 @@ body:
     attributes:
       label: Version
       description: Shown in the window's title bar.
-      placeholder: 0.9.0
+      placeholder: 0.9.1
   - type: checkboxes
     id: armoury
     attributes:
